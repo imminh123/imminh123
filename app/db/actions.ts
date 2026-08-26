@@ -1,6 +1,7 @@
 'use server';
 
 import { auth } from 'app/auth';
+import { isAuthor } from 'app/lib/author';
 import { type Session } from 'next-auth';
 import { sql } from './postgres';
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
@@ -63,9 +64,8 @@ export async function saveGuestbookEntry(formData: FormData) {
 
 export async function deleteGuestbookEntries(selectedEntries: string[]) {
   let session = await getSession();
-  let email = session.user?.email as string;
 
-  if (email !== 'me@leerob.io') {
+  if (!isAuthor(session)) {
     throw new Error('Unauthorized');
   }
 

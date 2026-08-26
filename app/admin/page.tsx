@@ -1,4 +1,4 @@
-import { auth } from 'app/auth';
+import { currentUserIsAuthor } from 'app/lib/author';
 import { getGuestbookEntries } from 'app/db/queries';
 import { redirect } from 'next/navigation';
 import Form from './form';
@@ -8,8 +8,7 @@ export const metadata = {
 };
 
 export default async function GuestbookPage() {
-  let session = await auth();
-  if (session?.user?.email !== 'me@leerob.io') {
+  if (!(await currentUserIsAuthor())) {
     redirect('/');
   }
 

@@ -1,7 +1,12 @@
 import postgres from 'postgres';
 
+// Kept in sync with app/db/postgres.ts: local servers have no TLS.
+const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])[:\/]/.test(
+  process.env.POSTGRES_URL ?? ''
+);
+
 export const sql = postgres(process.env.POSTGRES_URL, {
-  ssl: 'allow',
+  ssl: isLocal ? false : 'allow',
 });
 
 const nextConfig = {
@@ -16,16 +21,22 @@ const nextConfig = {
       return [];
     }
 
-    let redirects = await sql`
-      SELECT source, destination, permanent
-      FROM redirects;
-    `;
+    try {
+      let redirects = await sql`
+        SELECT source, destination, permanent
+        FROM redirects;
+      `;
 
-    return redirects.map(({ source, destination, permanent }) => ({
-      source,
-      destination,
-      permanent: !!permanent,
-    }));
+      return redirects.map(({ source, destination, permanent }) => ({
+        source,
+        destination,
+        permanent: !!permanent,
+      }));
+    } catch (error) {
+      // A fresh database without db/schema.sql applied shouldn't fail the build.
+      console.warn('Skipping DB redirects:', error.message);
+      return [];
+    }
   },
   // headers() {
   //   return [
