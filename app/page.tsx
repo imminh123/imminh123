@@ -187,7 +187,11 @@ const query = gql`
 `;
 
 export default function Page() {
-  const { data } = useSuspenseQuery<RootGithubObject>(query);
+  // Don't fail the page (or the build) if GitHub is down or the token is bad;
+  // the pinned repos section just renders empty.
+  const { data } = useSuspenseQuery<RootGithubObject>(query, {
+    errorPolicy: 'all',
+  });
 
   return (
     <section className="max-w-2xl lg:mx-auto">
@@ -348,7 +352,7 @@ export default function Page() {
       <Suspense>
         <h2 className="text-2xl font-semibold mb-5">open source projects</h2>
         <section className="grid sm:grid-cols-2 gap-3">
-          {data &&
+          {data?.user?.pinnedItems?.nodes &&
             data.user.pinnedItems.nodes.map((item, index) => (
               <GithubRepoCard key={index} repo={item} />
             ))}

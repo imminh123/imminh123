@@ -1,7 +1,28 @@
 "use client";
 // ^ this file needs the "use client" pragma
 
-import { ApolloLink, HttpLink } from "@apollo/client";
+import { ApolloLink, HttpLink, Observable } from "@apollo/client";
+
+// Turns network errors (GitHub down, bad/expired token) into an empty result
+// so the homepage renders without pinned repos instead of failing the build.
+const swallowNetworkErrors = new ApolloLink(
+  (operation, forward) =>
+    new Observable((observer) => {
+      const sub = forward(operation).subscribe({
+        next: (result) => observer.next(result),
+        error: (err) => {
+          console.error(
+            `[apollo] ${operation.operationName || "query"} failed:`,
+            err?.message ?? err,
+          );
+          observer.next({ data: null });
+          observer.complete();
+        },
+        complete: () => observer.complete(),
+      });
+      return () => sub.unsubscribe();
+    }),
+);
 import {
   ApolloNextAppProvider,
   NextSSRInMemoryCache,
@@ -34,12 +55,13 @@ function makeClient() {
             // in a SSR environment, if you use multipart features like
             // @defer, you need to decide how to handle these.
             // This strips all interfaces with a `@defer` directive from your queries.
+            swallowNetworkErrors,
             new SSRMultipartLink({
               stripDefer: true,
             }),
             httpLink,
           ])
-        : httpLink,
+        : ApolloLink.from([swallowNetworkErrors, httpLink]),
   });
 }
 
